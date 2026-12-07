@@ -1674,10 +1674,23 @@ app.post('/api/sync/receive-cte', authenticateEnvironment, async (req, res) => {
       return res.status(400).json({ success: false, error: 'Dados do CT-e incompletos.' });
     }
 
-    const chaveLimpa = String(chave_acesso).replace(/\D/g, '');
-    if (chaveLimpa.length !== 44) {
-      return res.status(400).json({ success: false, error: 'A chave de acesso da NF-e deve ter 44 digitos.' });
+    // Aceita uma ou varias chaves de acesso (CT-e globalizado), separadas por ';'
+    const chaves = String(chave_acesso).split(/[^0-9]+/).filter((chave) => chave.length > 0);
+
+    if (chaves.length === 0) {
+      return res.status(400).json({ success: false, error: 'Informe ao menos uma chave de acesso da NF-e.' });
     }
+
+    const chaveInvalida = chaves.find((chave) => chave.length !== 44);
+    if (chaveInvalida !== undefined) {
+      return res.status(400).json({
+        success: false,
+        error: 'Cada chave de acesso da NF-e deve ter 44 digitos.',
+        details: `Chave invalida (${chaveInvalida.length} digitos): ${chaveInvalida}`
+      });
+    }
+
+    const chaveLimpa = chaves.join(';');
 
     connection = await req.pool.getConnection();
     await connection.beginTransaction();
